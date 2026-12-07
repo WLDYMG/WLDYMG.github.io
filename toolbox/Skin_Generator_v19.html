@@ -1,0 +1,1963 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Minecraft 基岩版 · 皮肤包生成器</title>
+    <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+    <style>
+        :root {
+            --bg:#f4f6fa;
+            --panel:#ffffff;
+            --panel2:#f7f9fc;
+            --line:#e2e7f0;
+            --text:#1e2530;
+            --muted:#7a8699;
+            --accent:#2f7fe0;
+            --accent-soft:#eaf2fd;
+            --danger:#e04848;
+            --danger-soft:#fdecec;
+        }
+        * {
+            box-sizing: border-box;
+        }
+        html, body {
+            height: 100%;
+        }
+        body {
+            margin: 0;
+            padding: 28px 16px 72px;
+            font-family: "Segoe UI", system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+            color: var(--text);
+            background: var(--bg);
+        }
+        .wrap {
+            max-width: 820px;
+            margin: 0 auto;
+        }
+
+        .hero {
+            text-align: center;
+            margin-bottom: 24px;
+        }
+        .hero h1 {
+            margin: 0 0 6px;
+            font-size: 25px;
+            font-weight: 600;
+            letter-spacing: .4px;
+        }
+        .hero p {
+            margin: 0;
+            color: var(--muted);
+            font-size: 13.5px;
+        }
+
+        .card {
+            background: var(--panel);
+            border: 1px solid var(--line);
+            border-radius: 12px;
+            padding: 18px;
+            margin-bottom: 14px;
+            box-shadow: 0 1px 3px rgba(28, 40, 60, .05);
+        }
+        .card-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 12px;
+            gap: 10px;
+        }
+        .card-head h2 {
+            margin: 0;
+            font-size: 14.5px;
+            font-weight: 600;
+        }
+        .badge {
+            background: var(--accent-soft);
+            color: #2f6fd0;
+            border: 1px solid #cfe0f7;
+            font-size: 11.5px;
+            padding: 2px 9px;
+            border-radius: 999px;
+            font-weight: 500;
+        }
+
+        .field-label {
+            display: block;
+            font-size: 12.5px;
+            color: var(--muted);
+            margin-bottom: 7px;
+        }
+
+        input[type=text], select {
+            width: 100%;
+            background: var(--panel2);
+            border: 1px solid var(--line);
+            color: var(--text);
+            padding: 10px 12px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-family: inherit;
+            outline: none;
+            transition: .15s;
+        }
+        input[type=text]:focus, select:focus {
+            border-color: var(--accent);
+            background: #fff;
+            box-shadow: 0 0 0 3px rgba(47, 127, 224, .12);
+        }
+        input::placeholder {
+            color: #a9b3c4;
+        }
+
+        .dropzone {
+            border: 1.5px dashed #c6d2e4;
+            border-radius: 10px;
+            padding: 26px 16px;
+            text-align: center;
+            cursor: pointer;
+            transition: .15s;
+            background: var(--panel2);
+        }
+        .dropzone:hover, .dropzone.drag {
+            border-color: var(--accent);
+            background: var(--accent-soft);
+        }
+        .dropzone .main {
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 4px;
+            color: #2b3547;
+        }
+        .dropzone .sub {
+            font-size: 12.5px;
+            color: var(--muted);
+        }
+
+/* 皮肤列表折叠状态 */
+#skinList.is-collapsed {
+            display: none;
+        }
+
+        .skin-card {
+            display: flex;
+            gap: 14px;
+            align-items: center;
+            background: var(--panel2);
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            padding: 12px;
+            margin-bottom: 10px;
+        }
+
+        .thumb {
+            position: relative;
+            width: 74px;
+            height: 74px;
+            flex: 0 0 74px;
+            border-radius: 8px;
+            border: 1px solid var(--line);
+            background: repeating-conic-gradient(#eef1f6 0% 25%, #e3e8f0 0% 50%) 50%/14px 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            cursor: pointer;
+            transition: .15s;
+        }
+        .thumb:hover {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(47, 127, 224, .12);
+        }
+        .thumb img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            image-rendering: pixelated;
+        }
+        .thumb .file-tag {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(255, 255, 255, .88);
+            font-size: 10px;
+            text-align: center;
+            padding: 2px 0;
+            color: #5b6a80;
+            letter-spacing: .2px;
+            border-top: 1px solid var(--line);
+            transition: .15s;
+        }
+        .thumb:hover .file-tag {
+            color: var(--accent);
+        }
+        .thumb .res-tag {
+            position: absolute;
+            top: 3px;
+            right: 3px;
+            background: rgba(47, 127, 224, .9);
+            color: #fff;
+            font-size: 9px;
+            padding: 1px 5px;
+            border-radius: 4px;
+            font-weight: 600;
+        }
+        .meta {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .row {
+            display: flex;
+            gap: 8px;
+        }
+        .row select {
+            flex: 1;
+        }
+        .del-btn {
+            flex: 0 0 auto;
+            background: #fff;
+            border: 1px solid #f0c4c4;
+            color: var(--danger);
+            border-radius: 8px;
+            padding: 0 13px;
+            font-size: 13px;
+            font-family: inherit;
+            cursor: pointer;
+            transition: .15s;
+        }
+        .del-btn:hover {
+            background: var(--danger-soft);
+            border-color: #e9a9a9;
+        }
+
+        .empty {
+            text-align: center;
+            color: var(--muted);
+            font-size: 13px;
+            padding: 22px 10px;
+            border: 1px dashed var(--line);
+            border-radius: 10px;
+            background: var(--panel2);
+        }
+
+        .btn {
+            border: none;
+            border-radius: 10px;
+            font-family: inherit;
+            font-size: 14px;
+            font-weight: 600;
+            padding: 12px 20px;
+            cursor: pointer;
+            transition: .15s;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+        .btn-primary {
+            width: 100%;
+            background: var(--accent);
+            color: #fff;
+            box-shadow: 0 4px 12px rgba(47, 127, 224, .25);
+        }
+        .btn-primary:hover {
+            background: #2a72cd;
+            box-shadow: 0 6px 16px rgba(47, 127, 224, .32);
+        }
+        .btn-primary:disabled {
+            background: #c9d3e2;
+            color: #f2f5fa;
+            box-shadow: none;
+            cursor: not-allowed;
+        }
+        .btn-ghost {
+            background: #fff;
+            border: 1px solid var(--line);
+            color: var(--muted);
+            font-size: 12.5px;
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-family: inherit;
+            cursor: pointer;
+            transition: .15s;
+        }
+        .btn-ghost:hover {
+            border-color: #c2cddd;
+            color: #3d4b60;
+        }
+
+        #toast {
+            position: fixed;
+            left: 50%;
+            bottom: 26px;
+            transform: translate(-50%, 20px);
+            background: #1f2937;
+            color: #fff;
+            padding: 11px 20px;
+            border-radius: 9px;
+            font-size: 13.5px;
+            box-shadow: 0 8px 24px rgba(28, 40, 60, .25);
+            opacity: 0;
+            pointer-events: none;
+            transition: .22s;
+            z-index: 2000;
+            max-width: 88vw;
+            text-align: center;
+        }
+        #toast.show {
+            opacity: 1;
+            transform: translate(-50%, 0);
+        }
+        #toast.err {
+            background: #c93b3b;
+        }
+        #toast.ok {
+            background: #1a8d56;
+        }
+
+  /* ---------- 3D 预览弹窗 ---------- */
+  .modal {
+            position: fixed;
+            inset: 0;
+            background: rgba(24, 34, 52, .45);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            padding: 20px;
+        }
+        .modal.show {
+            display: flex;
+        }
+        .modal-content {
+            background: #fff;
+            border-radius: 14px;
+            width: 100%;
+            max-width: 480px;
+            overflow: hidden;
+            box-shadow: 0 24px 70px rgba(20, 30, 50, .3);
+            display: flex;
+            flex-direction: column;
+            max-height: 92vh;
+        }
+        .modal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 14px 18px;
+            border-bottom: 1px solid var(--line);
+        }
+        .modal-title {
+            font-size: 14.5px;
+            font-weight: 600;
+        }
+        .modal-close {
+            background: none;
+            border: none;
+            font-size: 22px;
+            line-height: 1;
+            color: var(--muted);
+            cursor: pointer;
+            padding: 0 6px;
+            border-radius: 6px;
+            transition: .15s;
+        }
+        .modal-close:hover {
+            color: var(--text);
+            background: var(--panel2);
+        }
+        .modal-canvas-wrap {
+            position: relative;
+            width: 100%;
+            height: 380px;
+            background: linear-gradient(180deg, #eaf1fa 0%, #f7f9fc 100%);
+            overflow: hidden;
+        }
+        .modal-canvas-wrap canvas {
+            display: block;
+            width: 100% !important;
+            height: 100% !important;
+            touch-action: none;
+            user-select: none;
+        }
+        .modal-actions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            padding: 12px 16px;
+            border-top: 1px solid var(--line);
+            background: #fff;
+        }
+        .action-btn {
+            flex: 1 1 0;
+            min-width: 64px;
+            padding: 9px 12px;
+            border-radius: 8px;
+            border: 1px solid var(--line);
+            background: var(--panel2);
+            color: var(--muted);
+            font-family: inherit;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: .15s;
+            white-space: nowrap;
+        }
+        .action-btn:hover {
+            border-color: #c2cddd;
+            color: var(--text);
+        }
+        .action-btn.active {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #fff;
+        }
+        .action-btn:disabled {
+            opacity: .42;
+            cursor: not-allowed;
+            pointer-events: none;
+        }
+        .action-secondary-row {
+            display: flex;
+            flex: 0 0 100%;
+            width: 100%;
+            gap: 8px;
+        }
+        .action-secondary-row .action-btn {
+            flex: 1 1 0;
+            min-width: 0;
+        }
+        .more-options-wrap {
+            display: none;
+            padding: 0 16px 12px;
+            border-top: 1px solid var(--line);
+            background: #fff;
+        }
+        .modal-content.more-expanded .more-options-wrap {
+            display: block;
+        }
+        .more-options-panel {
+            display: none;
+            padding-top: 12px;
+        }
+        .more-options-panel.show { display: block; }
+        .more-options-title {
+            margin: 0 0 8px;
+            color: var(--muted);
+            font-size: 12px;
+            font-weight: 600;
+        }
+        .part-toggle-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 7px;
+            margin-bottom: 12px;
+        }
+        .part-toggle-grid .action-btn { min-width: 0; font-size: 12px; }
+
+        @media (max-width:520px) {
+            .skin-card {
+                flex-wrap: wrap;
+            }
+            .thumb {
+                width: 62px;
+                height: 62px;
+                flex: 0 0 62px;
+            }
+            .meta {
+                flex: 1 1 100%;
+            }
+            .modal {
+                padding: 8px;
+                align-items: center;
+            }
+            .modal-content {
+                max-height: 96vh;
+                max-height: 96dvh;
+                /* 更多选项未展开时锁定弹窗，避免页面还能被轻微上下拖动 */
+                overflow: hidden;
+                overscroll-behavior: none;
+            }
+            .modal-content.more-expanded {
+                overflow-y: auto;
+                overscroll-behavior: contain;
+            }
+            .modal-header {
+                cursor: grab;
+                touch-action: none;
+                user-select: none;
+            }
+            .modal-header:active { cursor: grabbing; }
+            .modal-canvas-wrap {
+                height: 380px;
+                flex: 0 0 380px;
+            }
+            .modal-actions {
+                padding: 8px 10px;
+                gap: 6px;
+            }
+            .more-options-wrap {
+                padding: 0 10px 8px;
+                min-height: 0;
+            }
+            .more-options-panel.show {
+                max-height: min(34vh, 270px);
+                max-height: min(34dvh, 270px);
+                overflow-y: auto;
+                overscroll-behavior: contain;
+                -webkit-overflow-scrolling: touch;
+                padding: 10px 2px 4px;
+            }
+            .part-toggle-grid {
+                gap: 6px;
+                margin-bottom: 10px;
+            }
+            .action-btn {
+                font-size: 12.5px;
+                padding: 8px 6px;
+                min-width: 0;
+            }
+        }
+
+    </style>
+</head>
+<body>
+    <div class="wrap">
+        <header class="hero">
+            <h1>Minecraft 皮肤包生成器</h1>
+            <p>基岩版 · 导入皮肤后一键打包为 .mcpack</p>
+        </header>
+        <section class="card">
+            <div class="card-head">
+                <h2>皮肤包名称</h2>
+            </div> <label class="field-label" for="packName">留空则使用默认名称 Skin</label> <input type="text" id="packName" placeholder="Skin" maxlength="60" autocomplete="off">
+        </section>
+        <section class="card">
+            <div class="card-head">
+                <h2>导入皮肤</h2> <span class="badge" id="countBadge">0 个</span>
+            </div>
+            <div class="dropzone" id="dropzone">
+                <div class="main">点击选择，或拖拽 PNG 图片到这里</div>
+                <div class="sub">支持多选 · 自动识别粗/细手臂 · 保留 128×128 高清</div>
+            </div> <input type="file" id="fileInput" accept="image/png,image/jpeg" multiple hidden>
+        </section>
+        <section class="card">
+            <div class="card-head">
+                <h2>皮肤列表</h2>
+                <div style="display:flex; align-items:center; gap:8px;"> <button class="btn-ghost" id="toggleSkinList" type="button" aria-expanded="false" aria-controls="skinList">展开列表</button> <button class="btn-ghost" id="clearAll" type="button">清空全部</button>
+                </div>
+            </div>
+            <div id="skinList" class="is-collapsed"></div>
+        </section> <button class="btn btn-primary" id="generate" type="button" disabled>生成并下载 .mcpack</button>
+    </div>
+    <!-- 3D 预览弹窗 -->
+    <div class="modal" id="previewModal">
+        <div class="modal-content">
+            <div class="modal-header"> <span class="modal-title" id="modalTitle">皮肤预览</span> <button class="modal-close" id="modalClose" type="button" aria-label="关闭">×</button>
+            </div>
+            <div class="modal-canvas-wrap" id="modalCanvasWrap"></div>
+            <div class="modal-actions">
+                <button class="action-btn active" data-action="idle" type="button">闲置</button>
+                <button class="action-btn" data-action="walk" type="button">行走</button>
+                <button class="action-btn active" id="toggleOverlay" type="button" aria-pressed="true">隐藏全部外层</button>
+                <div class="action-secondary-row">
+                    <button class="action-btn" id="resetView" type="button">复原大小与视角</button>
+                    <button class="action-btn" id="toggleMore" type="button" aria-expanded="false">更多选项</button>
+                </div>
+            </div>
+            <div class="more-options-wrap">
+                <div class="more-options-panel" id="moreOptionsPanel">
+                    <p class="more-options-title">内层骨骼（默认全部显示）</p>
+                    <div class="part-toggle-grid" id="innerPartControls">
+                        <button class="action-btn active" data-part="head" data-layer="inner" type="button" aria-pressed="true">隐藏头骨骼</button>
+                        <button class="action-btn active" data-part="body" data-layer="inner" type="button" aria-pressed="true">隐藏身体骨骼</button>
+                        <button class="action-btn active" data-part="rightArm" data-layer="inner" type="button" aria-pressed="true">隐藏右臂骨骼</button>
+                        <button class="action-btn active" data-part="leftArm" data-layer="inner" type="button" aria-pressed="true">隐藏左臂骨骼</button>
+                        <button class="action-btn active" data-part="rightLeg" data-layer="inner" type="button" aria-pressed="true">隐藏右腿骨骼</button>
+                        <button class="action-btn active" data-part="leftLeg" data-layer="inner" type="button" aria-pressed="true">隐藏左腿骨骼</button>
+                    </div>
+                    <p class="more-options-title">外层纹理（默认全部显示）</p>
+                    <div class="part-toggle-grid" id="overlayPartControls">
+                        <button class="action-btn active" data-part="head" data-layer="overlay" type="button" aria-pressed="true">隐藏头部纹理</button>
+                        <button class="action-btn active" data-part="body" data-layer="overlay" type="button" aria-pressed="true">隐藏身体纹理</button>
+                        <button class="action-btn active" data-part="rightArm" data-layer="overlay" type="button" aria-pressed="true">隐藏右臂纹理</button>
+                        <button class="action-btn active" data-part="leftArm" data-layer="overlay" type="button" aria-pressed="true">隐藏左臂纹理</button>
+                        <button class="action-btn active" data-part="rightLeg" data-layer="overlay" type="button" aria-pressed="true">隐藏右腿纹理</button>
+                        <button class="action-btn active" data-part="leftLeg" data-layer="overlay" type="button" aria-pressed="true">隐藏左腿纹理</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div id="toast"></div>
+    <script>
+        (function () {
+            'use strict';
+
+            const state = {
+                skins:[]
+            };
+
+            const els = {
+                list: document.getElementById('skinList'),
+                packName: document.getElementById('packName'),
+                fileInput: document.getElementById('fileInput'),
+                dropzone: document.getElementById('dropzone'),
+                generate: document.getElementById('generate'),
+                clearAll: document.getElementById('clearAll'),
+                toggleSkinList: document.getElementById('toggleSkinList'),
+                countBadge: document.getElementById('countBadge'),
+                toast: document.getElementById('toast'),
+                modal: document.getElementById('previewModal'),
+                modalClose: document.getElementById('modalClose'),
+                modalTitle: document.getElementById('modalTitle'),
+                modalHeader: document.querySelector('.modal-header'),
+                modalContent: document.querySelector('.modal-content'),
+                modalWrap: document.getElementById('modalCanvasWrap'),
+                resetView: document.getElementById('resetView'),
+                toggleOverlay: document.getElementById('toggleOverlay'),
+                toggleMore: document.getElementById('toggleMore'),
+                moreOptionsPanel: document.getElementById('moreOptionsPanel')
+            };
+
+            /* ============ 皮肤列表折叠 ============ */
+            els.toggleSkinList.addEventListener(
+                'click',
+                () => {
+                    const collapsed = els.list.classList.toggle('is-collapsed');
+
+                    els.toggleSkinList.textContent = collapsed ? '展开列表' : '收起列表';
+
+                    els.toggleSkinList.setAttribute('aria-expanded', String(!collapsed));
+                }
+            );
+
+            /* ============ 通用工具 ============ */
+            const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+
+            function uuid() {
+                if (typeof crypto !== 'undefined' && crypto.randomUUID) {
+                    try {
+                        return crypto.randomUUID();
+                    } catch (e) {}
+                }
+                return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(
+                    /[xy]/g,
+                    c => {
+                        const r = Math.random() * 16 | 0;
+                        const v = c === 'x' ? r : (r & 0x3 | 0x8);
+                        return v.toString(16);
+                    }
+                );
+            }
+
+            function readAsDataURL(file) {
+                return new Promise(
+                    (resolve, reject) => {
+                        const fr = new FileReader();
+                        fr.onload = () => resolve(fr.result);
+                        fr.onerror = () => reject(fr.error);
+                        fr.readAsDataURL(file);
+                    }
+                );
+            }
+
+            function loadImage(src) {
+                return new Promise(
+                    (resolve, reject) => {
+                        const img = new Image();
+                        img.onload = () => resolve(img);
+                        img.onerror = () => reject(new Error('图片解析失败'));
+                        img.src = src;
+                    }
+                );
+            }
+
+            let toastTimer = null;
+            function toast(msg, type) {
+                els.toast.textContent = msg;
+                els.toast.className = 'show' + (type ? ' ' + type : '');
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => {
+                    els.toast.className = '';
+                }, 2400);
+            }
+
+            function defaultName(fileName) {
+                const n = String(fileName || '').replace(/\.[^.]+$/, '').trim();
+                return n || 'Skin';
+            }
+
+            /* ============ 皮肤准备:保留原始高清分辨率 ============ */
+            function mirrorRegion(ctx, src, sx, sy, sw, sh, dx, dy) {
+                ctx.save();
+                ctx.translate(dx + sw, dy);
+                ctx.scale(-1, 1);
+                ctx.drawImage(src, sx, sy, sw, sh, 0, 0, sw, sh);
+                ctx.restore();
+            }
+
+            /**
+   * 将皮肤图片准备为可渲染的 Canvas。
+   * 64×64 → 64×64
+   * 128×128 → 128×128(保留高清)
+   * 256×256 → 256×256(保留更高清)
+   * 64×32 → 扩到 64×64
+   * 128×64 → 扩到 128×128(保持高清)
+   */
+            function prepareSkin(img) {
+                const w = img.naturalWidth || img.width;
+                const h = img.naturalHeight || img.height;
+
+                /* 标准现代尺寸:直接复制，保留原始分辨率 */
+                if ((w === 64 && h === 64) || (w === 128 && h === 128) || (w === 256 && h === 256)) {
+                    const c = document.createElement('canvas');
+                    c.width = w;
+                    c.height = h;
+                    const ctx = c.getContext('2d');
+                    ctx.imageSmoothingEnabled = false;
+                    ctx.drawImage(img, 0, 0);
+                    return c;
+                }
+
+                /* 旧版 64×32:扩展到 64×64 */
+                if (w === 64 && h === 32) {
+                    const c = document.createElement('canvas');
+                    c.width = 64;
+                    c.height = 64;
+                    const ctx = c.getContext('2d');
+                    ctx.imageSmoothingEnabled = false;
+                    ctx.drawImage(img, 0, 0);
+                    mirrorRegion(ctx, c, 0, 16, 16, 16, 16, 48);
+                    mirrorRegion(ctx, c, 40, 16, 16, 16, 32, 48);
+                    return c;
+                }
+
+                /* 高清旧版 128×64:扩展到 128×128(保持高清) */
+                if (w === 128 && h === 64) {
+                    const c = document.createElement('canvas');
+                    c.width = 128;
+                    c.height = 128;
+                    const ctx = c.getContext('2d');
+                    ctx.imageSmoothingEnabled = false;
+                    ctx.drawImage(img, 0, 0, 128, 64);
+                    /* 左腿镜像:128 坐标 = 64 坐标 ×2 */
+                    mirrorRegion(ctx, c, 0, 32, 32, 32, 32, 96);
+                    /* 左臂镜像 */
+                    mirrorRegion(ctx, c, 80, 32, 32, 32, 64, 96);
+                    return c;
+                }
+
+                /* 未知尺寸:直接按原图绘制(不拉伸)，后面用 scale 自动适配 */
+                const c = document.createElement('canvas');
+                c.width = w;
+                c.height = h;
+                const ctx = c.getContext('2d');
+                ctx.imageSmoothingEnabled = false;
+                ctx.drawImage(img, 0, 0);
+                return c;
+            }
+
+            /* 判断 canvas 是否高清(宽 > 64) */
+            function isHD(canvas) {
+                return canvas.width > 64;
+            }
+
+            /* ============ 自动识别粗细手臂 ============ */
+            function detectSlim(canvas) {
+                try {
+                    const scale = canvas.width / 64;
+                    const ctx = canvas.getContext('2d');
+                    // Minecraft 细手臂标记:检查右臂纹理区的指定透明像素。
+                    // 不再扫描整条区域，避免皮肤本身的透明装饰导致误判。
+                    const x = Math.min(canvas.width - 1, Math.round(54 * scale));
+                    const y = Math.min(canvas.height - 1, Math.round(20 * scale));
+                    const data = ctx.getImageData(x, y, 1, 1).data;
+                    return data[3] <= 10;
+                } catch (e) {
+                    return false;
+                }
+            }
+
+            /* ============ 导入 ============ */
+            async function handleFiles(fileList) {
+                const files = Array.from(fileList || []).filter(f => f.type === 'image/png' || f.type === 'image/jpeg' || /\.(png|jpe?g)$/i.test(f.name));
+                if (!files.length) {
+                    toast('请选择 PNG 或 JPEG 图片文件', 'err');
+                    return;
+                }
+
+                let added = 0;
+                for (const f of files) {
+                    try {
+                        const dataURL = await readAsDataURL(f);
+                        const img = await loadImage(dataURL);
+                        const canvas = prepareSkin(img);
+                        const slim = detectSlim(canvas);
+                        // 统一保存为 PNG，避免 JPEG 文件被错误地以 .png 名称打包。
+                        const normalizedDataURL = canvas.toDataURL('image/png');
+
+                        state.skins.push({
+                            id: uid(),
+                            dataURL: normalizedDataURL,
+                            name: defaultName(f.name),
+                            slim,
+                            w: canvas.width,
+                            h: canvas.height,
+                            hd: isHD(canvas)
+                        });
+                        added++;
+                    } catch (e) {
+                        console.warn('跳过文件:', f.name, e);
+                    }
+                }
+
+                if (added) {
+                    render();
+                    toast('已导入 ' + added + ' 张皮肤', 'ok');
+                } else {
+                    toast('导入失败:没有可用的图片', 'err');
+                }
+            }
+
+            /* ============ 列表渲染 ============ */
+            function render() {
+                els.list.innerHTML = '';
+                els.countBadge.textContent = state.skins.length + ' 个';
+                els.generate.disabled = state.skins.length === 0;
+
+                if (state.skins.length === 0) {
+                    const d = document.createElement('div');
+                    d.className = 'empty';
+                    d.textContent = '还没有皮肤';
+                    els.list.appendChild(d);
+                    return;
+                }
+
+                state.skins.forEach(
+                    (skin, i) => {
+                        const card = document.createElement('div');
+                        card.className = 'skin-card';
+
+                        const thumb = document.createElement('div');
+                        thumb.className = 'thumb';
+                        thumb.title = '点击预览 3D 模型';
+                        const img = document.createElement('img');
+                        img.src = skin.dataURL;
+                        img.alt = '';
+                        const tag = document.createElement('div');
+                        tag.className = 'file-tag';
+                        tag.textContent = 'skin' + i + '.png';
+
+                        if (skin.hd) {
+                            const resTag = document.createElement('div');
+                            resTag.className = 'res-tag';
+                            resTag.textContent = skin.w + '×' + skin.h;
+                            thumb.appendChild(resTag);
+                        }
+
+                        thumb.appendChild(img);
+                        thumb.appendChild(tag);
+                        thumb.addEventListener('click', () => openPreview(skin));
+
+                        const meta = document.createElement('div');
+                        meta.className = 'meta';
+
+                        const nameInput = document.createElement('input');
+                        nameInput.type = 'text';
+                        nameInput.placeholder = 'Skin';
+                        nameInput.value = skin.name;
+                        nameInput.maxLength = 60;
+                        nameInput.autocomplete = 'off';
+                        nameInput.addEventListener('input', () => {
+                            skin.name = nameInput.value;
+                        });
+                        nameInput.addEventListener('blur', () => {
+                            if (!nameInput.value.trim()) {
+                                nameInput.value = 'Skin';
+                                skin.name = 'Skin';
+                            }
+                        });
+
+                        const row = document.createElement('div');
+                        row.className = 'row';
+
+                        const sel = document.createElement('select');
+                        sel.innerHTML = '<option value="classic">粗手臂 · geometry.humanoid.custom</option>' + '<option value="slim">细手臂 · geometry.humanoid.customSlim</option>';
+                        sel.value = skin.slim ? 'slim' : 'classic';
+                        sel.addEventListener('change', () => {
+                            skin.slim = sel.value === 'slim';
+                        });
+
+                        const del = document.createElement('button');
+                        del.type = 'button';
+                        del.className = 'del-btn';
+                        del.textContent = '删除';
+                        del.addEventListener('click', () => {
+                            state.skins = state.skins.filter(s => s.id !== skin.id);
+                            render();
+                        });
+
+                        row.appendChild(sel);
+                        row.appendChild(del);
+                        meta.appendChild(nameInput);
+                        meta.appendChild(row);
+
+                        card.appendChild(thumb);
+                        card.appendChild(meta);
+                        els.list.appendChild(card);
+                    }
+                );
+            }
+
+            /* ============ 打包内容 ============ */
+            function buildBundle(packName, skins = state.skins) {
+                const serializeKey = packName.toLowerCase();
+
+                const skinsJson = {
+                    skins: skins.map(
+                        (s, i) => ({
+                            localization_name: 'skin' + i + '.png',
+                            geometry: s.slim ? 'geometry.humanoid.customSlim' : 'geometry.humanoid.custom',
+                            texture: 'skin' + i + '.png',
+                            type: 'free'
+                        })
+                    ),
+                    serialize_name: packName,
+                    localization_name: packName
+                };
+
+                const manifest = {
+                    format_version: 1,
+                    header: {
+                        name: packName,
+                        uuid: uuid(),
+                        version:[1, 0, 0]
+                    },
+                    modules:[{
+                        type: 'skin_pack',
+                        uuid: uuid(),
+                        version:[1, 0, 0]
+                    }]
+                };
+
+                const langLines = ['skinpack.' + serializeKey + '=' + packName];
+                skins.forEach(
+                    (s, i) => {
+                        const display = (s.name || '').replace(/[\r\n\t]/g, ' ').trim() || 'Skin';
+                        langLines.push('skin.' + serializeKey + '.skin' + i + '.png=' + display);
+                    }
+                );
+                const lang = langLines.join('\n') + '\n';
+
+                return {
+                    manifest,
+                    skins: skinsJson,
+                    lang,
+                    packName
+                };
+            }
+
+            /* ============ 生成 mcpack ============ */
+            async function generate() {
+                if (!state.skins.length) {
+                    toast('请先导入至少一张皮肤图片', 'err');
+                    return;
+                }
+                if (typeof JSZip === 'undefined') {
+                    toast('JSZip 未加载，请检查网络后刷新页面', 'err');
+                    return;
+                }
+
+                const packName = (els.packName.value || '').replace(/[\r\n\t]/g, ' ').trim() || 'Skin';
+                const skins = state.skins.slice(); // 固定本次打包快照，避免打包过程中列表变化造成文件错位。
+                const bundle = buildBundle(packName, skins);
+
+                els.generate.disabled = true;
+                els.generate.textContent = '正在打包…';
+
+                try {
+                    const zip = new JSZip();
+                    zip.file('manifest.json', JSON.stringify(bundle.manifest, null, 2));
+                    zip.file('skins.json', JSON.stringify(bundle.skins, null, 2));
+                    zip.file('texts/zh_CN.lang', bundle.lang);
+                    zip.file('texts/en_US.lang', bundle.lang);
+
+                    skins.forEach(
+                        (s, i) => {
+                            const base64 = s.dataURL.split(',')[1];
+                            zip.file('skin' + i + '.png', base64, {
+                                base64: true
+                            });
+                        }
+                    );
+
+                    const blob = await zip.generateAsync({
+                        type: 'blob',
+                        compression: 'DEFLATE',
+                        compressionOptions: {
+                            level: 6
+                        }
+                    });
+
+                    const safeName = packName.replace(/[\\/:*?"<>|]/g, '_') || 'Skin';
+                    downloadBlob(blob, safeName + '.mcpack');
+                    toast('已生成 ' + safeName + '.mcpack', 'ok');
+                } catch (e) {
+                    console.error(e);
+                    toast('打包失败:' + e.message, 'err');
+                } finally {
+                    els.generate.disabled = state.skins.length === 0;
+                    els.generate.textContent = '生成并下载 .mcpack';
+                }
+            }
+
+            function downloadBlob(blob, filename) {
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                a.style.display = 'none';
+                document.body.appendChild(a);
+                a.click();
+                setTimeout(() => {
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+                }, 1500);
+            }
+
+            /* ============================================================
+   *  3D 预览
+   * ============================================================ */
+            let three = null;
+            let animFrameId = null;
+            let lastTime = 0;
+            let startTime = 0;
+            let walkPhase = 0;
+            let currentAction = 'idle';
+            let rotY = 0.45;
+            let rotX = 0;
+            let zoomLevel = 1;
+            let previewToken = 0;
+            let overlayVisible = true;
+            const partVisibility = {
+                inner: { head: true, body: true, rightArm: true, leftArm: true, rightLeg: true, leftLeg: true },
+                overlay: { head: true, body: true, rightArm: true, leftArm: true, rightLeg: true, leftLeg: true }
+            };
+
+            /* -------- 材质工厂 --------
+   * -x 面(idx === 1)做水平翻转，使纹理与 Minecraft 一致。
+   * 外层使用 alphaTest = 0.1，容忍半透明像素。
+   * 高清纹理按 sourceCanvas 宽度 / 64 计算缩放比例。
+   */
+            function makeMaterials(sourceCanvas, uvs, overlay, flipNegativeX = true, flipBottomVertical = false) {
+                const srcW = sourceCanvas.width;
+                const scale = srcW / 64;
+
+                return uvs.map(
+                    (uv, idx) => {
+                        const[sx, sy, sw, sh] = uv;
+                        const cw = Math.max(1, Math.round(sw * scale));
+                        const ch = Math.max(1, Math.round(sh * scale));
+
+                        const c = document.createElement('canvas');
+                        c.width = cw;
+                        c.height = ch;
+                        const ctx = c.getContext('2d');
+                        ctx.imageSmoothingEnabled = false;
+
+                        if (idx === 1 && flipNegativeX) {
+                            /* -x 面:按需水平翻转 */
+                            ctx.translate(cw, 0);
+                            ctx.scale(-1, 1);
+                        }
+                        if (idx === 3 && flipBottomVertical) {
+                            /* -y 底面：翻转前后方向，避免底部外层纹理前后颠倒 */
+                            ctx.translate(0, ch);
+                            ctx.scale(1, -1);
+                        }
+
+                        ctx.drawImage(
+                            sourceCanvas,
+                            Math.round(sx * scale),
+                            Math.round(sy * scale),
+                            Math.round(sw * scale),
+                            Math.round(sh * scale),
+                            0,
+                            0,
+                            cw,
+                            ch
+                        );
+
+                        const tex = new THREE.CanvasTexture(c);
+                        tex.magFilter = THREE.NearestFilter;
+                        tex.minFilter = THREE.NearestFilter;
+                        tex.generateMipmaps = false;
+                        tex.encoding = THREE.sRGBEncoding;
+
+                        const mat = new THREE.MeshLambertMaterial({
+                            map: tex
+                        });
+
+                        if (overlay) {
+                            /* 关键:alphaTest 降至 0.1，让半透明外层像素也能显示 */
+                            mat.transparent = false;
+                            mat.alphaTest = 0.1;
+                            mat.depthWrite = true;
+                            mat.side = THREE.FrontSide;
+                        }
+                        return mat;
+                    }
+                );
+            }
+
+            /* -------- 依据 geometry.json 构建模型 -------- */
+            function buildModel(sourceCanvas, slim) {
+                const root = new THREE.Group();
+                const overlayMeshes = [];
+                const innerMeshesByPart = { head: [], body: [], rightArm: [], leftArm: [], rightLeg: [], leftLeg: [] };
+                const overlayMeshesByPart = { head: [], body: [], rightArm: [], leftArm: [], rightLeg: [], leftLeg: [] };
+
+                /* ================= 头 ================= */
+                const headGroup = new THREE.Group();
+                headGroup.position.set(0, 24, 0);
+
+                const headMesh = new THREE.Mesh(
+                    new THREE.BoxGeometry(8, 8, 8),
+                    makeMaterials(
+                        sourceCanvas,
+                        [
+                            [16, 8, 8, 8], // +x 左脸
+                            [0, 8, 8, 8], // -x 右脸
+                            [8, 0, 8, 8], // +y 顶
+                            [16, 0, 8, 8], // -y 底
+                            [8, 8, 8, 8], // +z 前
+                            [24, 8, 8, 8] // -z 后
+                        ],
+                        false, // 普通头部底层不是外层材质
+                        true,  // 保持 -x 面原有水平翻转
+                        true   // 普通头部底面也翻转前后方向
+                    )
+                );
+                headMesh.position.set(0, 4, 0);
+                headGroup.add(headMesh);
+                innerMeshesByPart.head.push(headMesh);
+
+                /* 帽子外层(uv 32,0 起，inflate 0.5) */
+                const hatMesh = new THREE.Mesh(
+                    new THREE.BoxGeometry(9, 9, 9),
+                    makeMaterials(
+                        sourceCanvas,
+                        [
+                            [48, 8, 8, 8], // +x:头部左侧，保持原来的正确位置
+                            [32, 8, 8, 8], // -x:头部右侧，使用右侧纹理
+                            [40, 0, 8, 8], // +y:顶部
+                            [48, 0, 8, 8], // -y:底部
+                            [40, 8, 8, 8], // +z:前面
+                            [56, 8, 8, 8] // -z:后面
+                        ],
+                        true,
+                        false, // 右侧不做水平翻转，保持原有侧面方向
+                        true // 只将头部外层底面纹理前后翻转
+                    )
+                );
+
+                overlayMeshes.push(hatMesh);
+                overlayMeshesByPart.head.push(hatMesh);
+                hatMesh.position.set(0, 4, 0);
+                headGroup.add(hatMesh);
+
+                /* ================= 身体 ================= */
+                const bodyGroup = new THREE.Group();
+                bodyGroup.position.set(0, 24, 0);
+
+                const bodyMesh = new THREE.Mesh(
+                    new THREE.BoxGeometry(8, 12, 4),
+                    makeMaterials(
+                        sourceCanvas,
+                        [
+                            [28, 20, 4, 12], // +x
+                            [16, 20, 4, 12], // -x
+                            [20, 16, 8, 4], // +y
+                            [28, 16, 8, 4], // -y
+                            [20, 20, 8, 12], // +z
+                            [32, 20, 8, 12] // -z
+                        ]
+                    )
+                );
+                bodyMesh.position.set(0, -6, 0);
+                bodyGroup.add(bodyMesh);
+                innerMeshesByPart.body.push(bodyMesh);
+
+                /* 夹克外层(uv 16,32 起，inflate 0.25) */
+                const jacketMesh = new THREE.Mesh(
+                    new THREE.BoxGeometry(8.5, 12.5, 4.5),
+                    makeMaterials(
+                        sourceCanvas,
+                        [
+                            [28, 36, 4, 12],
+                            [16, 36, 4, 12],
+                            [20, 32, 8, 4],
+                            [28, 32, 8, 4],
+                            [20, 36, 8, 12],
+                            [32, 36, 8, 12]
+                        ],
+                        true
+                    )
+                );
+                overlayMeshes.push(jacketMesh);
+                overlayMeshesByPart.body.push(jacketMesh);
+                jacketMesh.position.set(0, -6, 0);
+                bodyGroup.add(jacketMesh);
+
+                /* ================= 手臂 ================= */
+                const armW = slim ? 3 : 4;
+                const armGeo = new THREE.BoxGeometry(armW, 12, 4);
+                const armGeoOverlay = new THREE.BoxGeometry(armW + 0.5, 12.5, 4.5);
+
+                /* 右臂内层 */
+                const rightArmUV = slim ? [
+                    [47, 20, 4, 12],
+                    [40, 20, 4, 12],
+                    [44, 16, 3, 4],
+                    [47, 16, 3, 4],
+                    [44, 20, 3, 12],
+                    [51, 20, 3, 12]
+                ] : [
+                    [48, 20, 4, 12],
+                    [40, 20, 4, 12],
+                    [44, 16, 4, 4],
+                    [48, 16, 4, 4],
+                    [44, 20, 4, 12],
+                    [52, 20, 4, 12]
+                ];
+
+                /* 右袖外层 */
+                const rightSleeveUV = slim ? [
+                    [47, 36, 4, 12],
+                    [40, 36, 4, 12],
+                    [44, 32, 3, 4],
+                    [47, 32, 3, 4],
+                    [44, 36, 3, 12],
+                    [51, 36, 3, 12]
+                ] : [
+                    [48, 36, 4, 12],
+                    [40, 36, 4, 12],
+                    [44, 32, 4, 4],
+                    [48, 32, 4, 4],
+                    [44, 36, 4, 12],
+                    [52, 36, 4, 12]
+                ];
+
+                /* 左臂内层 */
+                const leftArmUV = slim ? [
+                    // 细手臂左臂内层在 x=32..48;x=48..64 属于外层袖子。
+                    // 之前误把外层坐标同时用于内层，导致左臂底层缺失/发黑。
+                    [39, 52, 4, 12],
+                    [32, 52, 4, 12],
+                    [36, 48, 3, 4],
+                    [39, 48, 3, 4],
+                    [36, 52, 3, 12],
+                    [43, 52, 3, 12]
+                ] : [
+                    [40, 52, 4, 12],
+                    [32, 52, 4, 12],
+                    [36, 48, 4, 4],
+                    [40, 48, 4, 4],
+                    [36, 52, 4, 12],
+                    [44, 52, 4, 12]
+                ];
+
+                /* 左袖外层 */
+                const leftSleeveUV = slim ? [
+                    [55, 52, 4, 12],
+                    [48, 52, 4, 12],
+                    [52, 48, 3, 4],
+                    [55, 48, 3, 4],
+                    [52, 52, 3, 12],
+                    [59, 52, 3, 12]
+                ] : [
+                    [56, 52, 4, 12],
+                    [48, 52, 4, 12],
+                    [52, 48, 4, 4],
+                    [56, 48, 4, 4],
+                    [52, 52, 4, 12],
+                    [60, 52, 4, 12]
+                ];
+
+                /* 右臂 */
+                const rightArmGroup = new THREE.Group();
+                rightArmGroup.position.set(-5, slim ? 21.5 : 22, 0);
+
+                const rightArmMesh = new THREE.Mesh(armGeo, makeMaterials(sourceCanvas, rightArmUV));
+                rightArmMesh.position.set(slim ? -0.5 : -1, -4, 0);
+                rightArmGroup.add(rightArmMesh);
+                innerMeshesByPart.rightArm.push(rightArmMesh);
+
+                const rightSleeveMesh = new THREE.Mesh(armGeoOverlay, makeMaterials(sourceCanvas, rightSleeveUV, true));
+                rightSleeveMesh.position.set(slim ? -0.5 : -1, -4, 0);
+                overlayMeshes.push(rightSleeveMesh);
+                overlayMeshesByPart.rightArm.push(rightSleeveMesh);
+                rightArmGroup.add(rightSleeveMesh);
+
+                /* 左臂 */
+                const leftArmGroup = new THREE.Group();
+                leftArmGroup.position.set(5, slim ? 21.5 : 22, 0);
+
+                const leftArmMesh = new THREE.Mesh(armGeo, makeMaterials(sourceCanvas, leftArmUV));
+                leftArmMesh.position.set(slim ? 0.5 : 1, -4, 0);
+                leftArmGroup.add(leftArmMesh);
+                innerMeshesByPart.leftArm.push(leftArmMesh);
+
+                const leftSleeveMesh = new THREE.Mesh(armGeoOverlay, makeMaterials(sourceCanvas, leftSleeveUV, true));
+                leftSleeveMesh.position.set(slim ? 0.5 : 1, -4, 0);
+                overlayMeshes.push(leftSleeveMesh);
+                overlayMeshesByPart.leftArm.push(leftSleeveMesh);
+                leftArmGroup.add(leftSleeveMesh);
+
+                /* ================= 腿 ================= */
+                const legGeo = new THREE.BoxGeometry(4, 12, 4);
+                const legGeoOverlay = new THREE.BoxGeometry(4.5, 12.5, 4.5);
+
+                /* 右腿内层 */
+                const rightLegUV = [
+                    [8, 20, 4, 12],
+                    [0, 20, 4, 12],
+                    [4, 16, 4, 4],
+                    [8, 16, 4, 4],
+                    [4, 20, 4, 12],
+                    [12, 20, 4, 12]
+                ];
+                /* 右裤外层 */
+                const rightPantsUV = [
+                    [8, 36, 4, 12],
+                    [0, 36, 4, 12],
+                    [4, 32, 4, 4],
+                    [8, 32, 4, 4],
+                    [4, 36, 4, 12],
+                    [12, 36, 4, 12]
+                ];
+                /* 左腿内层 */
+                const leftLegUV = [
+                    [24, 52, 4, 12],
+                    [16, 52, 4, 12],
+                    [20, 48, 4, 4],
+                    [24, 48, 4, 4],
+                    [20, 52, 4, 12],
+                    [28, 52, 4, 12]
+                ];
+                /* 左裤外层 */
+                const leftPantsUV = [
+                    [8, 52, 4, 12],
+                    [0, 52, 4, 12],
+                    [4, 48, 4, 4],
+                    [8, 48, 4, 4],
+                    [4, 52, 4, 12],
+                    [12, 52, 4, 12]
+                ];
+
+                /* 右腿 */
+                const rightLegGroup = new THREE.Group();
+                rightLegGroup.position.set(-1.9, 12, 0);
+
+                const rightLegMesh = new THREE.Mesh(legGeo, makeMaterials(sourceCanvas, rightLegUV));
+                rightLegMesh.position.set(0, -6, 0);
+                rightLegGroup.add(rightLegMesh);
+                innerMeshesByPart.rightLeg.push(rightLegMesh);
+
+                const rightPantsMesh = new THREE.Mesh(legGeoOverlay, makeMaterials(sourceCanvas, rightPantsUV, true));
+                rightPantsMesh.position.set(0, -6, 0);
+                overlayMeshes.push(rightPantsMesh);
+                overlayMeshesByPart.rightLeg.push(rightPantsMesh);
+                rightLegGroup.add(rightPantsMesh);
+
+                /* 左腿 */
+                const leftLegGroup = new THREE.Group();
+                leftLegGroup.position.set(1.9, 12, 0);
+
+                const leftLegMesh = new THREE.Mesh(legGeo, makeMaterials(sourceCanvas, leftLegUV));
+                leftLegMesh.position.set(0, -6, 0);
+                leftLegGroup.add(leftLegMesh);
+                innerMeshesByPart.leftLeg.push(leftLegMesh);
+
+                const leftPantsMesh = new THREE.Mesh(legGeoOverlay, makeMaterials(sourceCanvas, leftPantsUV, true));
+                leftPantsMesh.position.set(0, -6, 0);
+                overlayMeshes.push(leftPantsMesh);
+                overlayMeshesByPart.leftLeg.push(leftPantsMesh);
+                leftLegGroup.add(leftPantsMesh);
+
+                root.add(headGroup, bodyGroup, rightArmGroup, leftArmGroup, rightLegGroup, leftLegGroup);
+                root.position.y = -16;
+
+                return {
+                    root,
+                    overlayMeshes,
+                    innerMeshesByPart,
+                    overlayMeshesByPart,
+                    parts: {
+                        headGroup,
+                        bodyGroup,
+                        rightArmGroup,
+                        leftArmGroup,
+                        rightLegGroup,
+                        leftLegGroup
+                    }
+                };
+            }
+
+            /* -------- Three.js 初始化 -------- */
+            function initThree() {
+                const renderer = new THREE.WebGLRenderer({
+                    antialias: true,
+                    alpha: false
+                });
+                renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+                renderer.setClearColor(0xf2f6fb, 1);
+                // Three.js r128:按 sRGB 输出，尽量保持 PNG 皮肤原色。
+                renderer.outputEncoding = THREE.sRGBEncoding;
+                els.modalWrap.appendChild(renderer.domElement);
+
+                const scene = new THREE.Scene();
+
+                const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 1000);
+                camera.position.set(0, 0, 48);
+                camera.lookAt(0, 0, 0);
+
+                /* 柔和预览光照:降低环境光和多方向补光，避免浅色皮肤过曝、细节发白 */
+                scene.add(new THREE.AmbientLight(0xffffff, 0.52));
+
+                const dirLight1 = new THREE.DirectionalLight(0xffffff, 0.34);
+                dirLight1.position.set(0.8, 1, 1.5);
+                scene.add(dirLight1);
+
+                // 低强度反向填充，只负责保留背光面的纹理细节
+                const dirLight2 = new THREE.DirectionalLight(0xffffff, 0.12);
+                dirLight2.position.set(-0.8, 0.5, -1.2);
+                scene.add(dirLight2);
+
+                three = {
+                    renderer,
+                    scene,
+                    camera,
+                    model: null
+                };
+                bindCanvasEvents();
+            }
+
+            function resizeRenderer() {
+                if (!three)
+                    return;
+                const w = els.modalWrap.clientWidth || 460;
+                const h = els.modalWrap.clientHeight || 400;
+                three.renderer.setSize(w, h, false);
+                three.camera.aspect = w / h;
+                three.camera.updateProjectionMatrix();
+            }
+
+            function disposeModel(model) {
+                if (!model)
+                    return;
+                model.root.traverse(
+                    obj => {
+                        if (obj.isMesh) {
+                            obj.geometry.dispose();
+                            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+                            mats.forEach(m => {
+                                if (m.map)
+                                    m.map.dispose();
+                                m.dispose();
+                            });
+                        }
+                    }
+                );
+            }
+
+            function applyZoom() {
+                if (!three)
+                    return;
+                three.camera.position.set(0, 0, 48 * zoomLevel);
+                three.camera.lookAt(0, 0, 0);
+            }
+
+            function startRenderLoop() {
+                if (animFrameId)
+                    return;
+                lastTime = performance.now();
+                startTime = lastTime;
+
+                const loop = (now) => {
+                    animFrameId = requestAnimationFrame(loop);
+                    const dt = Math.min((now - lastTime) / 1000, 0.1);
+                    const elapsed = (now - startTime) / 1000;
+                    lastTime = now;
+
+                    updateAnimation(dt, elapsed);
+
+                    if (three && three.model) {
+                        three.model.root.rotation.y = rotY;
+                        three.model.root.rotation.x = rotX;
+                    }
+                    if (three) {
+                        three.renderer.render(three.scene, three.camera);
+                    }
+                };
+                animFrameId = requestAnimationFrame(loop);
+            }
+
+            function stopRenderLoop() {
+                if (animFrameId) {
+                    cancelAnimationFrame(animFrameId);
+                    animFrameId = null;
+                }
+            }
+
+            function syncPartControlButtons() {
+                document.querySelectorAll('[data-layer][data-part]').forEach(btn => {
+                    const visible = partVisibility[btn.dataset.layer][btn.dataset.part];
+                    const partNames = { head: '头部', body: '身体', rightArm: '右臂', leftArm: '左臂', rightLeg: '右腿', leftLeg: '左腿' };
+                    const layerName = btn.dataset.layer === 'inner' ? '骨骼' : '纹理';
+                    btn.textContent = (visible ? '隐藏' : '显示') + partNames[btn.dataset.part] + (btn.dataset.layer === 'inner' ? '骨骼' : '外层纹理');
+                    btn.classList.toggle('active', visible);
+                    btn.setAttribute('aria-pressed', String(visible));
+                    if (btn.dataset.layer === 'overlay') btn.disabled = !overlayVisible;
+                });
+                // 任一部位外层被单独关闭时，禁用全体按钮，避免全局操作覆盖单独设置。
+                const allPartOverlaysVisible = Object.values(partVisibility.overlay).every(Boolean);
+                els.toggleOverlay.disabled = !allPartOverlaysVisible;
+                els.toggleOverlay.title = allPartOverlaysVisible ? '' : '请先将各部位外层纹理全部显示，才能使用全体控制';
+            }
+
+            function applyPartVisibility() {
+                if (!three || !three.model) return;
+                Object.keys(partVisibility.inner).forEach(part => {
+                    three.model.innerMeshesByPart[part].forEach(mesh => { mesh.visible = partVisibility.inner[part]; });
+                    three.model.overlayMeshesByPart[part].forEach(mesh => { mesh.visible = overlayVisible && partVisibility.overlay[part]; });
+                });
+            }
+
+            function setOverlayVisibility(visible) {
+                overlayVisible = Boolean(visible);
+                if (three && three.model) applyPartVisibility();
+                els.toggleOverlay.textContent = overlayVisible ? '隐藏全部外层' : '显示全部外层';
+                els.toggleOverlay.classList.toggle('active', overlayVisible);
+                els.toggleOverlay.setAttribute('aria-pressed', String(overlayVisible));
+                syncPartControlButtons();
+            }
+
+            function setPartVisibility(layer, part, visible) {
+                partVisibility[layer][part] = Boolean(visible);
+                if (three && three.model) applyPartVisibility();
+                syncPartControlButtons();
+            }
+
+            function resetPartsState() {
+                if (!three || !three.model)
+                    return;
+                const p = three.model.parts;
+                p.headGroup.position.y = 24;
+                p.rightArmGroup.rotation.set(0, 0, 0);
+                p.leftArmGroup.rotation.set(0, 0, 0);
+                p.rightLegGroup.rotation.set(0, 0, 0);
+                p.leftLegGroup.rotation.set(0, 0, 0);
+            }
+
+            function updateAnimation(dt, elapsed) {
+                if (!three || !three.model)
+                    return;
+                const p = three.model.parts;
+
+                if (currentAction === 'idle') {
+                    const breathe = Math.sin(elapsed * 1.6) * 0.02;
+                    p.headGroup.position.y = 24 + breathe;
+                    p.rightArmGroup.rotation.x = Math.sin(elapsed * 1.6) * 0.05;
+                    p.leftArmGroup.rotation.x = -Math.sin(elapsed * 1.6) * 0.05;
+                    p.rightLegGroup.rotation.x = 0;
+                    p.leftLegGroup.rotation.x = 0;
+                    return;
+                }
+
+                if (currentAction === 'walk') {
+                    walkPhase += dt * 8;
+                    const a = Math.sin(walkPhase) * 0.65;
+                    p.headGroup.position.y = 24;
+                    p.rightArmGroup.rotation.x = a;
+                    p.leftArmGroup.rotation.x = -a;
+                    p.rightLegGroup.rotation.x = -a;
+                    p.leftLegGroup.rotation.x = a;
+                    return;
+                }
+            }
+
+            /* -------- 预览窗口长按拖动（通过标题栏移动整个预览框） -------- */
+            let modalOffsetX = 0, modalOffsetY = 0;
+            function resetModalPosition() {
+                modalOffsetX = 0;
+                modalOffsetY = 0;
+                if (els.modalContent) els.modalContent.style.transform = '';
+            }
+            (function bindModalLongPressDrag() {
+                const handle = els.modalHeader;
+                const panel = els.modalContent;
+                if (!handle || !panel) return;
+                let pressTimer = null;
+                let pointerId = null;
+                let startX = 0, startY = 0;
+                let originX = 0, originY = 0;
+                let draggingPanel = false;
+                let cancelled = false;
+                const clearPress = () => {
+                    if (pressTimer) clearTimeout(pressTimer);
+                    pressTimer = null;
+                };
+                handle.addEventListener('pointerdown', e => {
+                    if (e.target.closest('.modal-close') || e.button > 0) return;
+                    clearPress();
+                    pointerId = e.pointerId;
+                    startX = e.clientX;
+                    startY = e.clientY;
+                    originX = modalOffsetX;
+                    originY = modalOffsetY;
+                    draggingPanel = false;
+                    cancelled = false;
+                    pressTimer = setTimeout(() => {
+                        draggingPanel = true;
+                        handle.setPointerCapture(pointerId);
+                    }, 380);
+                });
+                handle.addEventListener('pointermove', e => {
+                    if (pointerId !== e.pointerId) return;
+                    const dx = e.clientX - startX;
+                    const dy = e.clientY - startY;
+                    if (!draggingPanel && Math.hypot(dx, dy) > 9) {
+                        cancelled = true;
+                        clearPress();
+                    }
+                    if (!draggingPanel || cancelled) return;
+                    e.preventDefault();
+                    const rect = panel.getBoundingClientRect();
+                    const maxX = Math.max(0, (window.innerWidth - rect.width) / 2 + Math.abs(originX));
+                    const maxY = Math.max(0, (window.innerHeight - rect.height) / 2 + Math.abs(originY));
+                    modalOffsetX = Math.max(-maxX, Math.min(maxX, originX + dx));
+                    modalOffsetY = Math.max(-maxY, Math.min(maxY, originY + dy));
+                    panel.style.transform = `translate3d(${modalOffsetX}px, ${modalOffsetY}px, 0)`;
+                });
+                const finish = e => {
+                    if (pointerId !== e.pointerId) return;
+                    clearPress();
+                    pointerId = null;
+                    draggingPanel = false;
+                };
+                handle.addEventListener('pointerup', finish);
+                handle.addEventListener('pointercancel', finish);
+                handle.addEventListener('lostpointercapture', finish);
+            })();
+
+            /* -------- 打开 / 关闭预览 -------- */
+            async function openPreview(skin) {
+                if (typeof THREE === 'undefined') {
+                    toast('Three.js 未加载，请检查网络后刷新页面', 'err');
+                    return;
+                }
+
+                const name = (skin.name || '').trim() || 'Skin';
+                els.modalTitle.textContent = '皮肤预览 · ' + name + (skin.slim ? '(细手臂)' : '(粗手臂)');
+
+                els.modal.classList.add('show');
+                resetModalPosition();
+                document.body.style.overflow = 'hidden';
+
+                if (!three)
+                    initThree();
+
+                currentAction = 'idle';
+                setOverlayVisibility(true);
+                walkPhase = 0;
+                rotY = 0.45;
+                rotX = 0;
+                zoomLevel = 1;
+
+                document.querySelectorAll('.action-btn[data-action]').forEach(b => {
+                    b.classList.toggle('active', b.dataset.action === 'idle');
+                });
+
+                applyZoom();
+                resetPartsState();
+
+                requestAnimationFrame(() => {
+                    resizeRenderer();
+                    startRenderLoop();
+                });
+
+                await buildFromSkin(skin);
+            }
+
+            async function buildFromSkin(skin) {
+                const token = ++previewToken;
+
+                let img;
+                try {
+                    img = await loadImage(skin.dataURL);
+                } catch (e) {
+                    toast('皮肤图片加载失败', 'err');
+                    return;
+                }
+                if (token !== previewToken)
+                    return;
+
+                    /* 使用 prepareSkin 而不是直接缩放，保留 128×128 高清 */
+                const canvas = prepareSkin(img);
+                console.log('[3D 预览] 渲染纹理尺寸:' + canvas.width + ' × ' + canvas.height);
+
+                if (three.model) {
+                    three.scene.remove(three.model.root);
+                    disposeModel(three.model);
+                    three.model = null;
+                }
+
+                const model = buildModel(canvas, skin.slim);
+                three.model = model;
+                applyPartVisibility();
+                three.scene.add(model.root);
+
+                updateAnimation(0, 0);
+            }
+
+            function closePreview() {
+                previewToken++; // 使尚未完成的图片加载失效，避免关闭后又创建模型。
+                els.modal.classList.remove('show');
+                document.body.style.overflow = '';
+                stopRenderLoop();
+            }
+
+            /* -------- 画布交互 -------- */
+            let isDragging = false;
+            let prevX = 0,
+            prevY = 0;
+            const activePointers = new Map();
+            let pinchStartDist = 0;
+            let pinchStartZoom = 1;
+
+            function bindCanvasEvents() {
+                const canvas = three.renderer.domElement;
+
+                canvas.addEventListener(
+                    'pointerdown',
+                    (e) => {
+                        e.preventDefault();
+                        activePointers.set(e.pointerId, {
+                            x: e.clientX,
+                            y: e.clientY
+                        });
+                        try {
+                            canvas.setPointerCapture(e.pointerId);
+                        } catch (err) {}
+
+                        if (activePointers.size === 2) {
+                            const pts = [...activePointers.values()];
+                            pinchStartDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+                            pinchStartZoom = zoomLevel;
+                            isDragging = false;
+                            return;
+                        }
+                        if (activePointers.size > 2)
+                            return;
+
+                        isDragging = true;
+                        prevX = e.clientX;
+                        prevY = e.clientY;
+                    }
+                );
+
+                canvas.addEventListener(
+                    'pointermove',
+                    (e) => {
+                        if (activePointers.has(e.pointerId)) {
+                            activePointers.set(e.pointerId, {
+                                x: e.clientX,
+                                y: e.clientY
+                            });
+                        }
+
+                        if (activePointers.size === 2 && pinchStartDist > 0) {
+                            const pts = [...activePointers.values()];
+                            const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+                            if (dist > 0) {
+                                zoomLevel = Math.max(0.3, Math.min(3, pinchStartZoom * (pinchStartDist / dist)));
+                                applyZoom();
+                            }
+                            return;
+                        }
+
+                        if (!isDragging)
+                            return;
+                        const dx = e.clientX - prevX;
+                        const dy = e.clientY - prevY;
+                        prevX = e.clientX;
+                        prevY = e.clientY;
+                        rotY += dx * 0.012;
+                        rotX += dy * 0.012;
+                        rotX = Math.max(-0.7, Math.min(0.7, rotX));
+                    }
+                );
+
+                const endPointer = (e) => {
+                    activePointers.delete(e.pointerId);
+                    try {
+                        canvas.releasePointerCapture(e.pointerId);
+                    } catch (err) {}
+                    if (activePointers.size < 2)
+                        pinchStartDist = 0;
+                    if (activePointers.size === 0)
+                        isDragging = false;
+                };
+                canvas.addEventListener('pointerup', endPointer);
+                canvas.addEventListener('pointercancel', endPointer);
+                canvas.addEventListener('lostpointercapture', endPointer);
+
+                canvas.addEventListener(
+                    'wheel',
+                    (e) => {
+                        e.preventDefault();
+                        const factor = e.deltaY > 0 ? 1.08 : 0.92;
+                        zoomLevel = Math.max(0.3, Math.min(3, zoomLevel * factor));
+                        applyZoom();
+                    },
+                    {
+                        passive: false
+                    }
+                );
+            }
+
+            /* ============ 事件绑定 ============ */
+            els.dropzone.addEventListener('click', () => els.fileInput.click());
+
+            els.fileInput.addEventListener('change', e => {
+                handleFiles(e.target.files);
+                e.target.value = '';
+            });
+
+            ['dragenter', 'dragover'].forEach(
+                ev => els.dropzone.addEventListener(ev, e => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    els.dropzone.classList.add('drag');
+                })
+            );
+            ['dragleave', 'drop'].forEach(
+                ev => els.dropzone.addEventListener(ev, e => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    els.dropzone.classList.remove('drag');
+                })
+            );
+            els.dropzone.addEventListener('drop', e => {
+                if (e.dataTransfer && e.dataTransfer.files)
+                    handleFiles(e.dataTransfer.files);
+            });
+
+            ['dragover', 'drop'].forEach(
+                ev => window.addEventListener(ev, e => {
+                    if (!els.dropzone.contains(e.target))
+                        e.preventDefault();
+                })
+            );
+
+            els.clearAll.addEventListener(
+                'click',
+                () => {
+                    if (!state.skins.length)
+                        return;
+                    if (!confirm('确定要清空全部皮肤吗?'))
+                        return;
+                    state.skins = [];
+                    render();
+                    toast('已清空', 'ok');
+                }
+            );
+
+            els.generate.addEventListener('click', generate);
+
+            els.modalClose.addEventListener('click', closePreview);
+
+            els.modal.addEventListener('click', (e) => {
+                if (e.target === els.modal)
+                    closePreview();
+            });
+
+            document.addEventListener(
+                'keydown',
+                (e) => {
+                    if (e.key === 'Escape' && els.modal.classList.contains('show'))
+                        closePreview();
+                }
+            );
+
+            document.querySelectorAll('.action-btn[data-action]').forEach(
+                btn => {
+                    btn.addEventListener(
+                        'click',
+                        () => {
+                            currentAction = btn.dataset.action;
+                            document.querySelectorAll('.action-btn[data-action]').forEach(b => b.classList.remove('active'));
+                            btn.classList.add('active');
+                            walkPhase = 0;
+                            resetPartsState();
+                        }
+                    );
+                }
+            );
+
+            els.toggleOverlay.addEventListener('click', () => setOverlayVisibility(!overlayVisible));
+            els.toggleMore.addEventListener('click', () => {
+                const expanded = els.moreOptionsPanel.classList.toggle('show');
+                // 只有展开更多选项时才允许预览弹窗滚动；收起后立即锁定。
+                els.modalContent.classList.toggle('more-expanded', expanded);
+                els.toggleMore.textContent = expanded ? '收起更多' : '更多选项';
+                els.toggleMore.setAttribute('aria-expanded', String(expanded));
+
+                // 手机上首次展开时，自动将更多选项滚动到可视区域；
+                // 后续选项较多时，仍由选项面板自身上下滑动。
+                if (expanded && window.matchMedia('(max-width: 520px)').matches) {
+                    requestAnimationFrame(() => {
+                        const container = els.modalContent;
+                        const panel = els.moreOptionsPanel;
+                        const containerRect = container.getBoundingClientRect();
+                        const panelRect = panel.getBoundingClientRect();
+                        const targetTop = container.scrollTop + panelRect.top - containerRect.top - 8;
+                        container.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
+                    });
+                }
+            });
+            document.querySelectorAll('[data-layer][data-part]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const layer = btn.dataset.layer;
+                    const part = btn.dataset.part;
+                    setPartVisibility(layer, part, !partVisibility[layer][part]);
+                });
+            });
+            syncPartControlButtons();
+
+            els.resetView.addEventListener('click', () => {
+                rotY = 0.45;
+                rotX = 0;
+                zoomLevel = 1;
+                applyZoom();
+                toast('已复原视角与大小', 'ok');
+            });
+
+            window.addEventListener('resize', () => {
+                if (els.modal.classList.contains('show'))
+                    resizeRenderer();
+            });
+
+            setOverlayVisibility(true);
+            render();
+        })();
+    </script>
+</body>
+</html>
